@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(MeditationApp());
+}
+
+class MeditationApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Meditation Search',
+      theme: ThemeData(primarySwatch: Colors.teal),
+      home: MeditationSearchScreen(),
+    );
+  }
+}
+
+class MeditationSearchScreen extends StatefulWidget {
+  @override
+  _MeditationSearchScreenState createState() => _MeditationSearchScreenState();
+}
+
+class _MeditationSearchScreenState extends State<MeditationSearchScreen> {
+  final _searchController = TextEditingController();
+  Map<String, dynamic>? searchResult;
+  String errorMessage = '';
+
+  // Firestore reference
+  final CollectionReference sessions =
+      FirebaseFirestore.instance.collection('meditation_sessions');
+
+  // Function to search meditation session
+  Future<void> searchSession() async {
+    setState(() {
+      searchResult = null;
+      errorMessage = '';
+    });
+
+    if (_searchController.text.isEmpty) {
+      setState(() {
+        errorMessage = 'Please enter session title';
+      });
+      return;
+    }
+
+    // Firestore query
+    var querySnapshot = await sessions
+        .where('title', isEqualTo: _searchController.text)
+        .limit(1)
+        .get();
+
+    if (querySnapshot.docs.isEmpty) {
+      setState(() {
+        errorMessage = 'Session not found';
+      });
+    } else {
+      setState(() {
+        searchResult = querySnapshot.docs.first.data() as Map<String, dynamic>;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Meditation Session Search'),
+      ),
+      body: Padding(
+        padding: EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                labelText: 'Enter Session Title',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: searchSession,
+              child: Text('Search'),
+            ),
+            SizedBox(height: 20),
+            if (errorMessage.isNotEmpty)
+              Text(
+                errorMessage,
+                style: TextStyle(color: Colors.red),
+              ),
+            if (searchResult != null) ...[
+              Card(
+                elevation: 3,
+                child: Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Title: ${searchResult!['title']}',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      SizedBox(height: 8),
+                      Text('Date: ${searchResult!['date']}'),
+                      Text('Duration: ${searchResult!['duration']} mins'),
+                      if (searchResult!['notes'] != null &&
+                          searchResult!['notes'].toString().isNotEmpty)
+                        Text('Notes: ${searchResult!['notes']}'),
+                      if ((searchResult!['duration'] as num) < 10)
+                        Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Short Session!',
+                            style: TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+
+
